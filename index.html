@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="si">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<meta name="theme-color" content="#0a1424" />
+<link rel="icon" href="data:," />
+<title>කොරියා පඩි ගණකය (හදමින් පවතී)</title>
+<!--
+  කොරියා පඩි ගණකය — GS DESIGN
+  Version 0.5 (beta) — තවම හදමින් පවතිනවා 🚧
+
+  දැන් වැඩ කරන දේවල්:
+  - Calendar එකේ දවස් mark කරන්න පුළුවන් (Day+OT / Day / Night / නිවාඩු)
+  - දළ පඩි ගාණක් හැදෙනවා (පැය ගාණ x පැයක ගාණ විතරයි)
+
+  තවම හදන්න තියෙන දේවල් (TODO):
+  - OT 50% අමතර ගාණ
+  - රෑ වැඩ (야간) 50% අමතර ගාණ
+  - සෙනසුරාදා / ඉරිදා 50% අමතර ගාණ
+  - 주휴수당 (සති නිවාඩු දීමනාව)
+  - රක්ෂණ කැපීම් (국민연금 / 건강보험 / 고용보험)
+  - සති 2 Day -> සති 2 Night auto fill එක
+  - මාරු වෙන ඉරිදා කෙටි මුරය
+-->
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  :root{
+    --bg:#0a1424; --card:#12203a; --card2:#16283f; --input:#1b2f4a;
+    --line:#263d5e; --text:#eef3fb; --muted:#9db1cc; --faint:#6e84a5;
+    --amber:#f5b921; --amber-text:#1a1405; --green:#3ddc97; --red:#ff7a7a;
+    --day:#f5b921; --dayno:#2dd4bf; --night:#7aa2ff; --off:#54677f;
+  }
+  html{ color-scheme:dark; }
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:"Noto Sans Sinhala","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+    padding-bottom:84px;
+  }
+  .wrap{ max-width:720px; margin:0 auto; padding:14px 14px 10px; }
+  h1{ font-size:22px; margin:4px 2px 2px; font-weight:800; }
+  .badge{
+    display:inline-block; background:#3a2f08; color:var(--amber);
+    border:1px dashed var(--amber); border-radius:999px;
+    padding:3px 12px; font-size:12.5px; font-weight:800; margin:2px 2px 6px;
+  }
+  .sub{ color:var(--muted); font-size:13px; margin:0 2px 14px; }
+  .col{ display:grid; gap:14px; }
+  .card{ background:var(--card); border:1px solid var(--line); border-radius:18px; padding:16px; }
+  .card h2{ font-size:16px; margin:0 0 12px; font-weight:800; }
+  button{ font:inherit; cursor:pointer; }
+  button, input{ min-height:44px; }
+
+  .monthbar{ display:flex; align-items:center; gap:8px; margin-bottom:12px; }
+  .monthbar .mtitle{ flex:1; text-align:center; font-size:18px; font-weight:800; }
+  .navbtn{ width:44px; height:44px; border-radius:12px; border:1px solid var(--line);
+    background:var(--input); color:var(--text); font-size:20px; }
+  .todaybtn{ padding:0 14px; height:44px; border-radius:12px; border:1px solid var(--line);
+    background:var(--input); color:var(--amber); font-weight:700; font-size:14px; }
+  .dow{ display:grid; grid-template-columns:repeat(7,1fr); gap:6px; margin-bottom:6px; }
+  .dow span{ text-align:center; font-size:12px; color:var(--muted); font-weight:700; }
+  .dow span.we{ color:var(--red); }
+  .cal{ display:grid; grid-template-columns:repeat(7,1fr); gap:6px; }
+  .cell{ min-height:58px; border-radius:12px; border:1px solid var(--line);
+    background:var(--card2); color:var(--text); padding:5px 2px 4px;
+    display:flex; flex-direction:column; align-items:center; gap:3px; position:relative; }
+  .cell .dnum{ font-size:15px; font-weight:800; }
+  .cell.we .dnum{ color:var(--red); }
+  .cell .tag{ font-size:10px; font-weight:800; }
+  .cell.empty{ background:transparent; border-color:transparent; pointer-events:none; }
+  .cell.today::after{ content:""; position:absolute; top:5px; right:5px; width:7px; height:7px;
+    border-radius:50%; background:var(--green); }
+  .cell.sel{ border-color:var(--amber); box-shadow:0 0 0 2px var(--amber) inset; }
+  .cell.t-dayOT{ background:#2a2410; } .cell.t-dayOT .tag{ color:var(--day); }
+  .cell.t-day{ background:#0d2a28; } .cell.t-day .tag{ color:var(--dayno); }
+  .cell.t-night{ background:#16244d; } .cell.t-night .tag{ color:var(--night); }
+  .cell.t-off .tag{ color:var(--off); }
+  .legend{ display:flex; flex-wrap:wrap; gap:6px 14px; margin-top:12px; font-size:12px; color:var(--muted); }
+  .legend i{ display:inline-block; width:10px; height:10px; border-radius:3px; margin-right:5px; }
+
+  .seldate{ font-size:15px; font-weight:800; margin-bottom:10px; }
+  .seldate span{ color:var(--amber); }
+  .types{ display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .typebtn{ border:1px solid var(--line); background:var(--input); color:var(--text);
+    border-radius:14px; padding:9px 8px; text-align:left; min-height:56px; }
+  .typebtn b{ display:block; font-size:14px; }
+  .typebtn small{ color:var(--muted); font-size:11.5px; }
+  .typebtn.on{ border-color:var(--amber); box-shadow:0 0 0 2px var(--amber) inset; background:#2a2410; }
+  .dayinfo{ margin-top:10px; font-size:13px; color:var(--muted); }
+
+  .bigbtn{ width:100%; border:0; border-radius:14px; padding:14px; font-size:16px; font-weight:900;
+    background:var(--amber); color:var(--amber-text); opacity:.75; }
+  .hint{ font-size:12.5px; color:var(--muted); line-height:1.55; margin:10px 2px 0; }
+  .todo-note{ color:var(--amber); font-weight:800; }
+
+  .row{ display:flex; justify-content:space-between; align-items:baseline; gap:12px;
+    padding:8px 0; border-bottom:1px solid #1d3050; }
+  .row:last-child{ border-bottom:0; }
+  .row .lab{ font-size:14.5px; font-weight:700; }
+  .row .lab small{ display:block; color:var(--faint); font-size:11.5px; margin-top:1px; }
+  .row .amt{ font-size:15.5px; font-weight:800; white-space:nowrap; }
+  .row.pending .amt{ color:var(--faint); font-size:13px; }
+  .takehome{ margin-top:16px; background:#0e2a1e; border:1px solid #1e5c40;
+    border-radius:16px; padding:16px; text-align:center; }
+  .takehome .t{ font-size:14px; font-weight:800; color:var(--green); }
+  .takehome .v{ font-size:32px; font-weight:900; color:#fff; margin-top:2px; }
+  .takehome .note{ font-size:12px; color:var(--muted); margin-top:4px; }
+
+  .setgrid{ display:grid; grid-template-columns:1fr 1fr; gap:12px 10px; }
+  label.f{ display:block; font-size:12.5px; color:var(--muted); font-weight:700; }
+  label.f span{ display:block; margin-bottom:5px; }
+  label.f .soon{ color:var(--amber); font-size:11px; }
+  input.num{ width:100%; background:var(--input); border:1px solid var(--line); color:var(--text);
+    border-radius:12px; padding:10px 12px; font-size:16px; font-family:inherit; }
+  input:disabled{ opacity:.4; }
+
+  .credit{ text-align:center; color:var(--faint); font-size:12px; font-weight:800;
+    letter-spacing:2px; padding:16px 0 6px; }
+  .stickybar{ position:fixed; left:0; right:0; bottom:0; z-index:20;
+    background:rgba(10,20,36,.94); border-top:1px solid var(--line);
+    padding:10px 16px; display:flex; justify-content:space-between; align-items:center; gap:12px; }
+  .stickybar .lab{ font-size:13px; font-weight:800; color:var(--muted); }
+  .stickybar .lab small{ display:block; color:var(--faint); }
+  .stickybar .val{ font-size:22px; font-weight:900; color:var(--green); white-space:nowrap; }
+  .toast{ position:fixed; left:50%; bottom:96px; transform:translateX(-50%) translateY(16px);
+    background:#3a2f08; color:var(--amber); border:1px solid var(--amber);
+    padding:11px 18px; border-radius:999px; font-size:14px; font-weight:800;
+    opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; z-index:30;
+    max-width:92vw; text-align:center; }
+  .toast.show{ opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>කොරියා පඩි ගණකය</h1>
+  <span class="badge">හදමින් පවතී 🚧 v0.5</span>
+  <p class="sub">දවස් ටික පුරවන්න — පඩිය හැදෙනවා. (තවම හදමින් ඉන්න version එක)</p>
+
+  <div class="col">
+    <!-- Calendar -->
+    <section class="card">
+      <div class="monthbar">
+        <button class="navbtn" id="prevMonth" aria-label="කලින් මාසය">‹</button>
+        <div class="mtitle" id="monthTitle"></div>
+        <button class="todaybtn" id="todayBtn">අද</button>
+        <button class="navbtn" id="nextMonth" aria-label="ඊළඟ මාසය">›</button>
+      </div>
+      <div class="dow" id="dowRow"></div>
+      <div class="cal" id="cal"></div>
+      <div class="legend">
+        <span><i style="background:var(--day)"></i>Day + OT</span>
+        <span><i style="background:var(--dayno)"></i>Day (OT නැතුව)</span>
+        <span><i style="background:var(--night)"></i>Night</span>
+        <span><i style="background:var(--off)"></i>නිවාඩු</span>
+      </div>
+      <!-- TODO: මාරු වෙන ඉරිදා (swap Sunday) මුරය තවම දාලා නෑ -->
+    </section>
+
+    <!-- Selected day -->
+    <section class="card">
+      <div class="seldate" id="selDate"></div>
+      <div class="types" id="typeBtns"></div>
+      <p class="dayinfo" id="dayInfo"></p>
+      <!-- TODO: වෙලාවයි කෑම විවේකයයි වෙනස් කරන එක තවම හදන්න තියෙනවා -->
+    </section>
+
+    <!-- Auto fill (තවම හදලා නෑ) -->
+    <section class="card">
+      <h2>සති 2 Day+OT → සති 2 Night පුරවන්න</h2>
+      <button class="bigbtn" id="fillBtn" type="button">දවස් 28 පුරවන්න</button>
+      <p class="hint"><span class="todo-note">🚧 මේක තවම හදමින් පවතිනවා.</span>
+        එක button එකෙන් දවස් 28ම පුරවන එක ඉක්මනින් දානවා.</p>
+    </section>
+
+    <!-- Breakdown -->
+    <section class="card">
+      <h2 id="breakTitle">පඩි විස්තරය</h2>
+      <div id="breakRows"></div>
+      <div class="takehome">
+        <div class="t">දළ ගාණ (rough)</div>
+        <div class="v" id="takeHome">₩0</div>
+        <div class="note">මේක පැය ගාණ × පැයක ගාණ විතරයි. අමතර ගාණවල් තවම එකතු වෙන්නේ නෑ.</div>
+      </div>
+    </section>
+
+    <!-- Settings -->
+    <section class="card">
+      <h2>සැකසුම්</h2>
+      <div class="setgrid">
+        <label class="f"><span>පැයක ගාණ (₩)</span>
+          <input class="num" id="rateInput" type="text" inputmode="numeric" autocomplete="off" /></label>
+        <label class="f"><span>국민연금 (%) <span class="soon">🚧 තවම හදමින්</span></span>
+          <input class="num" type="text" value="5.0" disabled /></label>
+        <label class="f"><span>건강보험 (%) <span class="soon">🚧 තවම හදමින්</span></span>
+          <input class="num" type="text" value="3.595" disabled /></label>
+        <label class="f"><span>고용보험 (%) <span class="soon">🚧 තවම හදමින්</span></span>
+          <input class="num" type="text" value="1.0" disabled /></label>
+        <label class="f"><span>ආදායම් බද්ද (₩) <span class="soon">🚧 තවම හදමින්</span></span>
+          <input class="num" type="text" value="0" disabled /></label>
+        <label class="f"><span>කෑම / නවාතැන් (₩) <span class="soon">🚧 තවම හදමින්</span></span>
+          <input class="num" type="text" value="0" disabled /></label>
+      </div>
+      <p class="hint">රක්ෂණ කැපීම් ටික තවම හදමින් පවතිනවා, ඒ නිසා ඒ fields තවම වැඩ කරන්නේ නෑ.</p>
+    </section>
+  </div>
+
+  <div class="credit">GS DESIGN</div>
+</div>
+
+<div class="stickybar">
+  <div class="lab">දළ ගාණ<small id="stickyMonth"></small></div>
+  <div class="val" id="stickyVal">₩0</div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function(){
+  "use strict";
+
+  var MONTHS = ["ජනවාරි","පෙබරවාරි","මාර්තු","අප්‍රේල්","මැයි","ජූනි","ජූලි","අගෝස්තු","සැප්තැම්බර්","ඔක්තෝබර්","නොවැම්බර්","දෙසැම්බර්"];
+  var DOW_FULL = ["ඉරිදා","සඳුදා","අඟහරුවාදා","බදාදා","බ්‍රහස්පතින්දා","සිකුරාදා","සෙනසුරාදා"];
+  var DOW_SHORT = ["සඳු","අඟ","බදා","බ්‍රහස්","සිකු","සෙන","ඉරි"];
+
+  // මුර වර්ග — paidH = කෑම විවේකය අඩු කරලා ගෙවන පැය
+  // TODO: වෙලාව වෙනස් කරන්න පුළුවන් විදියට හදන්න
+  var TYPES = {
+    dayOT: { label:"Day + OT",       tag:"Day+OT", time:"08:30–20:30", paidH:10.5 },
+    day:   { label:"Day (OT නැතුව)", tag:"Day",    time:"08:30–17:30", paidH:8 },
+    night: { label:"Night",          tag:"Night",  time:"20:30–08:30", paidH:10.5 },
+    off:   { label:"නිවාඩු",         tag:"නිවාඩු", time:"වැඩ නෑ",       paidH:0 }
+    // TODO: swapDay / swapNight (මාරු ඉරිදා) දාන්න
+  };
+  var TYPE_ORDER = ["dayOT","day","night","off"];
+
+  /* ---------- state (phone එකේ save වෙනවා) ---------- */
+  var STORE_KEY = "koreaPadiHalfV1";
+  var state = { rate:10700, days:{} };
+  try{
+    var raw = localStorage.getItem(STORE_KEY);
+    if(raw){
+      var s = JSON.parse(raw);
+      if(s && typeof s === "object"){
+        if(isFinite(parseFloat(s.rate))) state.rate = parseFloat(s.rate);
+        if(s.days && typeof s.days === "object") state.days = s.days;
+      }
+    }
+  }catch(e){}
+  function save(){
+    try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){}
+  }
+
+  var now = new Date();
+  var viewYear = now.getFullYear(), viewMonth = now.getMonth();
+
+  function pad(n){ return (n < 10 ? "0" : "") + n; }
+  function keyOf(d){ return d.getFullYear() + "-" + pad(d.getMonth()+1) + "-" + pad(d.getDate()); }
+  function parseKey(k){ var p = k.split("-"); return new Date(+p[0], +p[1]-1, +p[2]); }
+  function fmtWon(n){
+    return "₩" + String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+  }
+  var selectedKey = keyOf(now);
+
+  function $(id){ return document.getElementById(id); }
+  var calEl = $("cal"), monthTitleEl = $("monthTitle"), selDateEl = $("selDate"),
+      typeBtnsEl = $("typeBtns"), dayInfoEl = $("dayInfo");
+
+  $("dowRow").innerHTML = DOW_SHORT.map(function(n, i){
+    return '<span class="' + (i >= 5 ? "we" : "") + '">' + n + "</span>";
+  }).join("");
+
+  typeBtnsEl.innerHTML = TYPE_ORDER.map(function(t){
+    var d = TYPES[t];
+    return '<button type="button" class="typebtn" data-type="' + t + '"><b>' +
+      d.label + "</b><small>" + d.time + "</small></button>";
+  }).join("");
+  Array.prototype.forEach.call(typeBtnsEl.querySelectorAll(".typebtn"), function(btn){
+    btn.addEventListener("click", function(){
+      state.days[selectedKey] = btn.getAttribute("data-type");
+      save(); renderAll();
+    });
+  });
+
+  /* පැයක ගාණ field එක විතරයි දැන් වැඩ කරන්නේ */
+  var rateInput = $("rateInput");
+  rateInput.value = String(state.rate);
+  rateInput.addEventListener("focus", function(){
+    setTimeout(function(){ try{ rateInput.select(); }catch(e){} }, 0);
+  });
+  rateInput.addEventListener("input", function(){
+    var raw = rateInput.value.replace(/[^0-9]/g, "");
+    if(raw !== rateInput.value) rateInput.value = raw;
+    var v = parseFloat(raw);
+    state.rate = isFinite(v) ? v : 0;
+    save(); renderBreakdown();
+  });
+  rateInput.addEventListener("blur", function(){
+    rateInput.value = String(state.rate);
+  });
+  // TODO: රක්ෂණ % fields enable කරලා කැපීම් ගණන් හදන්න
+
+  function renderCalendar(){
+    monthTitleEl.textContent = viewYear + " " + MONTHS[viewMonth];
+    var first = new Date(viewYear, viewMonth, 1);
+    var lead = (first.getDay() + 6) % 7;
+    var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    var todayKey = keyOf(new Date());
+    var html = "";
+    for(var i = 0; i < lead; i++) html += '<div class="cell empty"></div>';
+    for(var d = 1; d <= daysInMonth; d++){
+      var date = new Date(viewYear, viewMonth, d);
+      var k = keyOf(date);
+      var t = state.days[k];
+      var dow = date.getDay();
+      var cls = "cell" + (dow === 0 || dow === 6 ? " we" : "") +
+        (k === todayKey ? " today" : "") + (k === selectedKey ? " sel" : "") +
+        (t ? " t-" + t : "");
+      html += '<button type="button" class="' + cls + '" data-key="' + k +
+        '"><span class="dnum">' + d + '</span><span class="tag">' +
+        (t ? TYPES[t].tag : "") + "</span></button>";
+    }
+    calEl.innerHTML = html;
+    Array.prototype.forEach.call(calEl.querySelectorAll(".cell[data-key]"), function(cell){
+      cell.addEventListener("click", function(){
+        selectedKey = cell.getAttribute("data-key");
+        renderCalendar(); renderSelectedDay();
+      });
+    });
+  }
+
+  function renderSelectedDay(){
+    var date = parseKey(selectedKey);
+    selDateEl.innerHTML = date.getFullYear() + " " + MONTHS[date.getMonth()] + " " +
+      date.getDate() + " · <span>" + DOW_FULL[date.getDay()] + "</span>";
+    var t = state.days[selectedKey];
+    Array.prototype.forEach.call(typeBtnsEl.querySelectorAll(".typebtn"), function(btn){
+      btn.classList.toggle("on", btn.getAttribute("data-type") === t);
+    });
+    if(!t) dayInfoEl.textContent = "මේ දවසට තාම මුරයක් දාලා නෑ. උඩින් එකක් තෝරන්න.";
+    else if(t === "off") dayInfoEl.textContent = "නිවාඩු දවසක් — පඩියට එකතු වෙන්නේ නෑ.";
+    else dayInfoEl.textContent = "ගෙවන පැය " + TYPES[t].paidH + "ක් විදියට ගණන් ගන්නවා.";
+  }
+
+  /* දළ ගාණ විතරයි — අමතර ගාණවල් තවම නෑ */
+  function calcRough(){
+    var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    var paidH = 0, workDays = 0;
+    for(var d = 1; d <= daysInMonth; d++){
+      var t = state.days[keyOf(new Date(viewYear, viewMonth, d))];
+      if(t && TYPES[t].paidH > 0){ paidH += TYPES[t].paidH; workDays++; }
+    }
+    return { paidH:paidH, workDays:workDays, total: paidH * state.rate };
+    // TODO: OT පැය (8ට වැඩි) වෙනම ගණන් කරලා 50% අමතරය එකතු කරන්න
+    // TODO: night allowance ගණනය — 22:00–06:00 පැය වලට 50%
+    // TODO: සෙනසුරාදා/ඉරිදා පැය වලට 50% අමතරය
+    // TODO: 주휴수당 — සතියට සාමාන්‍ය පැය 15+ නම්
+    // TODO: රක්ෂණ කැපීම් අඩු කරන්න (국민연금/건강보험/고용보험)
+  }
+
+  function pendingRow(label, sub){
+    return '<div class="row pending"><div class="lab">' + label +
+      "<small>" + sub + '</small></div><div class="amt">— හදමින් පවතී 🚧</div></div>';
+  }
+
+  function renderBreakdown(){
+    var c = calcRough();
+    $("breakTitle").textContent = MONTHS[viewMonth] + " මාසේ පඩි විස්තරය";
+    var html = "";
+    html += '<div class="row"><div class="lab">මූලික වැටුප (දළ)' +
+      "<small>වැඩ දවස් " + c.workDays + " · ගෙවන පැය " + c.paidH +
+      " × " + fmtWon(state.rate) + '</small></div><div class="amt">' +
+      fmtWon(c.total) + "</div></div>";
+    html += pendingRow("OT අමතර 50%", "OT පැය වලට");
+    html += pendingRow("රෑ වැඩ අමතර 50%", "22:00–06:00 පැය වලට");
+    html += pendingRow("සෙනසුරාදා / ඉරිදා අමතර 50%", "සෙන/ඉරි පැය වලට");
+    html += pendingRow("සති නිවාඩු දීමනාව (주휴수당)", "සතියට පැය 15+ නම්");
+    html += pendingRow("රක්ෂණ කැපීම්", "국민연금 · 건강보험 · 고용보험");
+    $("breakRows").innerHTML = html;
+    $("takeHome").textContent = fmtWon(c.total);
+    $("stickyVal").textContent = fmtWon(c.total);
+    $("stickyMonth").textContent = viewYear + " " + MONTHS[viewMonth];
+  }
+
+  function renderAll(){ renderCalendar(); renderSelectedDay(); renderBreakdown(); }
+
+  function moveMonth(delta){
+    viewMonth += delta;
+    if(viewMonth < 0){ viewMonth = 11; viewYear--; }
+    if(viewMonth > 11){ viewMonth = 0; viewYear++; }
+    var sel = parseKey(selectedKey);
+    if(sel.getFullYear() !== viewYear || sel.getMonth() !== viewMonth){
+      selectedKey = keyOf(new Date(viewYear, viewMonth, 1));
+    }
+    renderAll();
+  }
+  $("prevMonth").addEventListener("click", function(){ moveMonth(-1); });
+  $("nextMonth").addEventListener("click", function(){ moveMonth(1); });
+  $("todayBtn").addEventListener("click", function(){
+    var t = new Date();
+    viewYear = t.getFullYear(); viewMonth = t.getMonth();
+    selectedKey = keyOf(t);
+    renderAll();
+  });
+
+  var toastEl = $("toast"), toastTimer = null;
+  function toast(msg){
+    toastEl.textContent = msg;
+    toastEl.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function(){ toastEl.classList.remove("show"); }, 2600);
+  }
+
+  /* TODO: සති 2 Day+OT -> සති 2 Night auto fill එක හදන්න
+     (මාරු ඉරිදා කෙටි මුරයත් එක්ක) */
+  $("fillBtn").addEventListener("click", function(){
+    toast("🚧 මේක තවම හදලා නෑ — ඉක්මනින් දානවා");
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>
